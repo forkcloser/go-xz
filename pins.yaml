@@ -1,5 +1,5 @@
 # The XZ Utils binary the interop tests hold the package to (interop_test.go):
-# forkcloser/testbin's build of upstream's release, one archive per platform
+# packcloser/testbin's build of upstream's release, one archive per platform
 # the tests run on, verified against testbin's release attestation (limen's
 # book, tooling.md, "Pinned artifacts beyond aqua"). The `xz-utils` recipe
 # fetches this host's and puts it on the tests' PATH as xz-utils. The archive
@@ -9,47 +9,47 @@
 # workflow renamed there fails the next refresh, closed.
 pins:
   - name: xz-utils-linux-amd64
-    renovate: github-releases forkcloser/testbin
-    version: 0.5.1
-    url: https://github.com/forkcloser/testbin/releases/download/v${version}/xz-linux-amd64.tar.gz
-    verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
+    renovate: github-releases packcloser/testbin
+    version: 0.5.2
+    url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-linux-amd64.tar.gz
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
-      version: 0.5.1
-      source: c03897e580c0cd87a4e0d6535ebe817f31f799e2404aab474b946adad1b0d0b0
-      sha256: aa8bba046577d6478cc32a765fb3f5ef6ac9982a1f7fe31e0c040b55337b3ac3
+      version: 0.5.2
+      source: 25762e8e3d2bd8148427b24dffdeec559c25c5da0ff3dde7fe19d4a207642078
+      sha256: 086eb47fd05606939a27a59549c0eda33e31cbf901bf8d02c7d23fbd99c3c62e
   - name: xz-utils-linux-arm64
-    renovate: github-releases forkcloser/testbin
-    version: 0.5.1
-    url: https://github.com/forkcloser/testbin/releases/download/v${version}/xz-linux-arm64.tar.gz
-    verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
+    renovate: github-releases packcloser/testbin
+    version: 0.5.2
+    url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-linux-arm64.tar.gz
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
-      version: 0.5.1
-      source: a7ac734fbb77b20e1e81362fe2bc7564c97f149ae2d3b3def859396af09b1d3e
-      sha256: 1cb7de41d9215b8403fcc935eb1e0468bf868060e5282d880ac25530492d9dc2
+      version: 0.5.2
+      source: a6ba3ac6e935d57d43a177f2fa5ac9bf3b962acdabdff3f77791d3397ba0a103
+      sha256: ffdd16d4a68f6407f3b64cc477b9a3c486587e12757bf907c32cc154ee47020c
   - name: xz-utils-darwin-arm64
-    renovate: github-releases forkcloser/testbin
-    version: 0.5.1
-    url: https://github.com/forkcloser/testbin/releases/download/v${version}/xz-darwin-arm64.tar.gz
-    verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
+    renovate: github-releases packcloser/testbin
+    version: 0.5.2
+    url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-darwin-arm64.tar.gz
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
-      version: 0.5.1
-      source: cb7bf44c8fe2f9e8c7924d238ce52451a5ca32210ef7c6dcb2f378b57ec91289
-      sha256: 1e8d3a48f6d49286a6ff44186eaf97846c289a08599b8ee2a8baeda4d5bfac89
+      version: 0.5.2
+      source: 1a9e242395effdb37eb62d3c5ecb54f861f3df5c2d260691fbf200f46e56a315
+      sha256: f0fdd7075d6afe659b6f9591e70873830aec9286ea5faeb29ed17b1f19db33cd
   - name: xz-utils-windows-amd64
-    renovate: github-releases forkcloser/testbin
-    version: 0.5.1
-    url: https://github.com/forkcloser/testbin/releases/download/v${version}/xz-windows-amd64.tar.gz
-    verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
+    renovate: github-releases packcloser/testbin
+    version: 0.5.2
+    url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-windows-amd64.tar.gz
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
-      version: 0.5.1
-      source: 58ea75322d2b54a92f74af5c1401e7e89b66ea4355516da0e0f6a9b4430d5630
-      sha256: ce65b6cfe66e1670324d6b753e4768d7e1608b6897e4dc2ae398bf936e74941c
+      version: 0.5.2
+      source: a0a3f6cb1553190294533d340a2fd0cfa5c9eefe27e6916fa8aa858df20c731a
+      sha256: 7fff5dabd50a6d2754c913ab4d31f1d90cd6ce890c76b52c6f7332942a98a331
   - name: xz-utils-windows-arm64
-    renovate: github-releases forkcloser/testbin
-    version: 0.5.1
-    url: https://github.com/forkcloser/testbin/releases/download/v${version}/xz-windows-arm64.tar.gz
-    verify: github-attestation forkcloser/testbin forkcloser/testbin/.github/workflows/release.yaml
+    renovate: github-releases packcloser/testbin
+    version: 0.5.2
+    url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-windows-arm64.tar.gz
+    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
-      version: 0.5.1
-      source: fae16863a0f91c70c25e6c4219b2b62083e47a5639a418cc4d86bf9c9669e712
-      sha256: b825ecd606ce4b71ecc643e1cf6dbe1a32b4359d9421cae419c7029f2ac40491
+      version: 0.5.2
+      source: 6d415c7250128c5e1e3634f3da933d03333b9e93957adf1b2ee2ec08330bfc45
+      sha256: 87a25c8e7ef54367c5338d1eb1b36a94b4a856669b4f6e033331af158f4a81c2
