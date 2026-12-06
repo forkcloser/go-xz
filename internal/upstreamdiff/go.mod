@@ -1,6 +1,6 @@
 module github.com/forkcloser/go-xz/v2/internal/upstreamdiff
 
-go 1.26.0
+go 1.27.0
 
 require (
 	// The version decides nothing: `just test-upstreamdiff` builds this
