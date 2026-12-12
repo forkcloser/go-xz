@@ -10,7 +10,7 @@
 pins:
   - name: xz-utils-linux-amd64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-linux-amd64.tar.gz
     verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -19,7 +19,7 @@ pins:
       sha256: 086eb47fd05606939a27a59549c0eda33e31cbf901bf8d02c7d23fbd99c3c62e
   - name: xz-utils-linux-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-linux-arm64.tar.gz
     verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -28,7 +28,7 @@ pins:
       sha256: ffdd16d4a68f6407f3b64cc477b9a3c486587e12757bf907c32cc154ee47020c
   - name: xz-utils-darwin-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-darwin-arm64.tar.gz
     verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -37,7 +37,7 @@ pins:
       sha256: f0fdd7075d6afe659b6f9591e70873830aec9286ea5faeb29ed17b1f19db33cd
   - name: xz-utils-windows-amd64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-windows-amd64.tar.gz
     verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
@@ -46,7 +46,7 @@ pins:
       sha256: 7fff5dabd50a6d2754c913ab4d31f1d90cd6ce890c76b52c6f7332942a98a331
   - name: xz-utils-windows-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-windows-arm64.tar.gz
     verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml
     digest:
