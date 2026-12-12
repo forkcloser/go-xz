@@ -175,6 +175,7 @@ func (h *chunkHeader) UnmarshalBinary(data []byte) error {
 		return nil
 	}
 
+	// #nosec G602 -- len(data) is headerLen(c): three bytes at least past cEOS
 	h.uncompressed = uint32(binary.BigEndian.Uint16(data[1:3]))
 
 	if c <= cU {
@@ -183,12 +184,14 @@ func (h *chunkHeader) UnmarshalBinary(data []byte) error {
 
 	h.uncompressed |= uint32(data[0]&^hLRND) << 16
 
+	// #nosec G602 -- len(data) is headerLen(c): five bytes at least past cU
 	h.compressed = binary.BigEndian.Uint16(data[3:5])
 
 	if c <= cLR {
 		return nil
 	}
 
+	// #nosec G602 -- len(data) is headerLen(c): six bytes past cLR
 	h.props, err = PropertiesForCode(data[5])
 	if err != nil {
 		// A properties byte a chunk cannot carry is the chunk's fault:
