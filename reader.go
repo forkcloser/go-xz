@@ -198,8 +198,9 @@ func randomAccess(r io.Reader) (*io.SectionReader, error) {
 
 // Close closes the reader: Read and WriteTo then return an error matching
 // ErrClosed, unless the reader had already ended or failed, which it keeps
-// reporting. It releases the workers of a reader that decodes concurrently,
-// and is required when such a reader is abandoned before io.EOF; it returns
+// reporting. It releases the workers of a reader that decodes concurrently
+// and the blocks they decoded, whoever keeps the reader after, and is
+// required when such a reader is abandoned before io.EOF; it returns
 // once each worker has finished the block it has in hand, so not before an
 // input that has stopped answering does.
 //

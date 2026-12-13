@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 )
 
 // A block decoder that panicked instead of returning.
@@ -105,8 +106,11 @@ type parallelReader struct {
 	// goroutine stack still roots it.
 	dec *parallelDecoder
 
+	// cur is the block being read. The reading goroutine reads it without
+	// the lock, and Close, on another goroutine, takes it away: hence the
+	// atomic. It is set under the lock, see nextBlock.
+	cur atomic.Pointer[[]byte]
 	// Owned by the reading goroutine.
-	cur    []byte
 	curPos int
 
 	// err and started are reachable from Close, which may run on another
@@ -662,6 +666,33 @@ func (d *parallelDecoder) putBuf(b []byte) {
 	}
 }
 
+// dropPool empties the buffer pool.
+func (d *parallelDecoder) dropPool() {
+	for {
+		select {
+		case <-d.bufPool:
+		default:
+			return
+		}
+	}
+}
+
+// release drops the decoded blocks the decoder still has, queued for a
+// reader that will not take them or pooled. It is for a decoder that was
+// started and whose workers have stopped: the dispatcher stops before they
+// do, so nothing adds to the queue any more.
+func (d *parallelDecoder) release() {
+	for more := true; more; {
+		select {
+		case _, more = <-d.queue:
+		default:
+			more = false
+		}
+	}
+
+	d.dropPool()
+}
+
 // blockReadBufSize is the size of the buffered reader each worker
 // places over its section of the file to batch the small reads of the
 // block and chunk headers.
@@ -789,8 +820,13 @@ func (r *parallelReader) Read(p []byte) (n int, err error) {
 		return 0, err
 	}
 
+	// One look at the block for each stretch of it: a Close on another
+	// goroutine takes the reader's away at any time, and the position is
+	// within the block that was looked at.
+	cur := r.block()
+
 	for n < len(p) {
-		if r.curPos == len(r.cur) {
+		if r.curPos >= len(cur) {
 			if err = r.nextBlock(); err != nil {
 				if !isEOF(err) {
 					r.dec.stop()
@@ -799,10 +835,12 @@ func (r *parallelReader) Read(p []byte) (n int, err error) {
 				return n, r.setErr(err)
 			}
 
+			cur = r.block()
+
 			continue
 		}
 
-		k := copy(p[n:], r.cur[r.curPos:])
+		k := copy(p[n:], cur[r.curPos:])
 		n += k
 		r.curPos += k
 	}
@@ -826,8 +864,11 @@ func (r *parallelReader) WriteTo(w io.Writer) (n int64, err error) {
 		return 0, err
 	}
 
+	// One look at the block for each stretch of it, as in Read.
+	cur := r.block()
+
 	for {
-		if r.curPos == len(r.cur) {
+		if r.curPos >= len(cur) {
 			if err = r.nextBlock(); err != nil {
 				if isEOF(err) {
 					// Record EOF so later calls stay consistent, but
@@ -842,10 +883,12 @@ func (r *parallelReader) WriteTo(w io.Writer) (n int64, err error) {
 				return n, r.setErr(err)
 			}
 
+			cur = r.block()
+
 			continue
 		}
 
-		k, err := w.Write(r.cur[r.curPos:])
+		k, err := w.Write(cur[r.curPos:])
 		n += int64(k)
 
 		r.curPos += k
@@ -872,6 +915,10 @@ func (d *parallelDecoder) stop() {
 // Unlike Read and WriteTo, Close may be called from another goroutine, and
 // doing so cancels a read that is waiting on a block. A reader that already
 // reached io.EOF keeps reporting io.EOF rather than the close.
+//
+// A closed reader holds none of the blocks it decoded, however long its
+// program keeps it; one closed under a Read or a WriteTo, once that call
+// has returned.
 func (r *parallelReader) Close() error {
 	r.dec.stop()
 
@@ -881,6 +928,9 @@ func (r *parallelReader) Close() error {
 		r.err = errReaderClosed
 	}
 
+	// With the error set under the same lock, nextBlock sets no other.
+	r.cur.Store(nil)
+
 	started := r.started
 	r.mu.Unlock()
 
@@ -889,6 +939,16 @@ func (r *parallelReader) Close() error {
 	// before its first read starts none.
 	if started {
 		r.dec.workers.Wait()
+		r.dec.release()
+	}
+
+	return nil
+}
+
+// block is the block being read, empty when there is none.
+func (r *parallelReader) block() []byte {
+	if cur := r.cur.Load(); cur != nil {
+		return *cur
 	}
 
 	return nil
@@ -900,8 +960,14 @@ func (r *parallelReader) Close() error {
 // block queued that no worker will ever report on, so both receives have to
 // watch done rather than only the queue.
 func (r *parallelReader) nextBlock() error {
-	r.dec.putBuf(r.cur)
-	r.cur = nil
+	// Under the lock, so that the buffer is in the pool before a Close
+	// empties it, or was taken away by that Close and is not put there.
+	r.mu.Lock()
+	if retired := r.cur.Swap(nil); retired != nil {
+		r.dec.putBuf(*retired)
+	}
+	r.mu.Unlock()
+
 	r.curPos = 0
 
 	var w *blockWork
@@ -909,6 +975,9 @@ func (r *parallelReader) nextBlock() error {
 	select {
 	case queued, ok := <-r.dec.queue:
 		if !ok {
+			// Every block was delivered: no worker has a buffer to return.
+			r.dec.dropPool()
+
 			return io.EOF
 		}
 
@@ -930,7 +999,16 @@ func (r *parallelReader) nextBlock() error {
 			return res.err
 		}
 
-		r.cur = res.data
+		// A reader closed since it began waiting holds no block: the
+		// receive above may win over done.
+		r.mu.Lock()
+		defer r.mu.Unlock()
+
+		if r.err != nil {
+			return r.err
+		}
+
+		r.cur.Store(&res.data)
 
 		return nil
 	case <-r.dec.done:
