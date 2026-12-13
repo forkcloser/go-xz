@@ -5,7 +5,6 @@
 package lzma
 
 import (
-	"errors"
 	"io"
 	"math"
 )
@@ -222,7 +221,7 @@ func (d *rangeDecoder) init(br io.ByteReader) error {
 // part of the stream, so their absence is a stream cut short, never a clean
 // end. The sticky error stays io.EOF, which the decode loop maps the same way.
 func (d *rangeDecoder) initErr() error {
-	if errors.Is(d.err, io.EOF) {
+	if isEOF(d.err) {
 		return io.ErrUnexpectedEOF
 	}
 

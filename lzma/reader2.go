@@ -123,7 +123,7 @@ func (r *Reader2) Read(p []byte) (n int, err error) {
 				r.err = errNoProgress
 				return n, r.err
 			}
-		case errors.Is(err, io.EOF) && n > 0:
+		case isEOF(err) && n > 0:
 			// The chunk ended. What it gave is returned now: the next
 			// chunk may not be written yet, and waiting for its header
 			// would hold back data the writer has flushed.
@@ -148,7 +148,7 @@ func (r *Reader2) EOS() bool {
 // end, the next chunk, and nil once it is ready to be read.
 func (r *Reader2) chunkEnded(err error) error {
 	switch {
-	case errors.Is(err, io.EOF):
+	case isEOF(err):
 		return r.nextChunk()
 	case errors.Is(err, io.ErrUnexpectedEOF) && r.chunkReader == r.decoder:
 		// A compressed chunk is read into memory in full before the
@@ -181,7 +181,7 @@ func (r *Reader2) startChunk() error {
 
 	err := readChunkHeader(r.r, r.hdrBuf[:], header)
 	if err != nil {
-		if errors.Is(err, io.EOF) {
+		if isEOF(err) {
 			err = io.ErrUnexpectedEOF
 		}
 
@@ -223,7 +223,7 @@ func (r *Reader2) startChunk() error {
 
 	r.compBuf = r.compBuf[:n]
 	if _, err = io.ReadFull(r.r, r.compBuf); err != nil {
-		if errors.Is(err, io.EOF) {
+		if isEOF(err) {
 			err = io.ErrUnexpectedEOF
 		}
 
@@ -362,7 +362,7 @@ func (ur *uncompressedReader) fill() error {
 			return nil
 		}
 
-		if !errors.Is(err, io.EOF) {
+		if !isEOF(err) {
 			return err
 		}
 

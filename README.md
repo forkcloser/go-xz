@@ -72,7 +72,7 @@ The error `Read` returns is classified, to be matched with `errors.Is`:
 
 | Error | What it says |
 | --- | --- |
-| `io.EOF` | The file has ended, and was whole. |
+| `io.EOF` | The file has ended, and was whole. This one is `io.EOF` itself, to be compared with `==`: an error of the underlying reader that wraps it is that reader's error. |
 | `xz.ErrCorrupt` | The input is not a valid `.xz` file: bad magic, a failed check, sizes that disagree, a reserved field that is set. |
 | `xz.ErrUnsupported` | The input may be well formed and this package does not decode it: a check or a filter the format reserves, a dictionary above `WithMaxDictSize`. |
 | `io.ErrUnexpectedEOF` | The input ends inside a stream. |

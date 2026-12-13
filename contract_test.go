@@ -1532,11 +1532,18 @@ type failing struct {
 	file []byte
 	n    int
 	err  error
+	// once: asked again after it has said err, it says the file has ended.
+	once bool
 }
 
 func (f *failing) Read(p []byte) (int, error) {
 	if f.n == 0 {
-		return 0, f.err
+		err := f.err
+		if f.once {
+			f.err = io.EOF
+		}
+
+		return 0, err
 	}
 
 	k := copy(p[:min(len(p), f.n)], f.file)
@@ -1546,23 +1553,27 @@ func (f *failing) Read(p []byte) (int, error) {
 }
 
 // TestContractSourceErrors: an error of the source "is returned as it is"
-// and matches no sentinel, "except that input ending inside a stream, with
-// io.EOF or an error wrapping it, is io.ErrUnexpectedEOF".
+// and matches no sentinel, one that wraps io.EOF or io.ErrUnexpectedEOF
+// like any other: "The input's end is io.EOF itself, never an error
+// wrapping it, and inside a stream it is io.ErrUnexpectedEOF.".
 func TestContractSourceErrors(t *testing.T) {
 	t.Parallel()
 
 	data := cData(5000)
 	file := refStream(refOptions{check: flagCRC64, dictCode: 20}, refBlocks(t, data, 1000))
 	errSource := errors.New("source failed")
+	wrappedEnd := fmt.Errorf("gone: %w", io.EOF)
+	wrappedCut := fmt.Errorf("gone: %w", io.ErrUnexpectedEOF)
 
 	for name, tc := range map[string]struct {
 		cause, want error
 		asItIs      bool
 	}{
-		"an error":        {errSource, errSource, true},
-		"a wrapped error": {fmt.Errorf("read: %w", errSource), errSource, true},
-		"io.EOF":          {io.EOF, io.ErrUnexpectedEOF, false},
-		"wrapping io.EOF": {fmt.Errorf("gone: %w", io.EOF), io.ErrUnexpectedEOF, false},
+		"an error":                     {errSource, errSource, true},
+		"a wrapped error":              {fmt.Errorf("read: %w", errSource), errSource, true},
+		"io.EOF":                       {io.EOF, io.ErrUnexpectedEOF, false},
+		"wrapping io.EOF":              {wrappedEnd, wrappedEnd, true},
+		"wrapping io.ErrUnexpectedEOF": {wrappedCut, wrappedCut, true},
 	} {
 		r, err := xz.NewReader(&failing{file: file, n: len(file) / 2, err: tc.cause})
 		if err != nil {
@@ -1631,53 +1642,252 @@ func TestContractSourceErrorsMatchingASentinel(t *testing.T) {
 	}
 }
 
-// TestContractEndOfInputWrapped: "input ending inside a stream, with io.EOF
-// or an error wrapping it, is io.ErrUnexpectedEOF", wherever it ends: in a
-// stream header, a block, an index, a footer, or in the first bytes of a
-// later stream; and an input ending between streams, or inside the padding
-// there, says the same with either. Each file is cut at every byte and
-// read twice, from a source ending with io.EOF and from one ending with an
-// error that wraps it; both readings end the same way.
-func TestContractEndOfInputWrapped(t *testing.T) {
-	t.Parallel()
+// unreadable is a file with one byte it cannot serve: a read that reaches
+// it, in order or by offset, stops short there with err, and the bytes
+// after it are there for a read by offset. At len(file) that byte is the
+// file's end, where the file then says err and not io.EOF.
+type unreadable struct {
+	file []byte
+	at   int64
+	err  error
+	// early: a read that ends on the last byte before that one is told err
+	// along with its bytes, as io.Reader allows.
+	early bool
+	// once: asked again after it has said err, the file says it has ended.
+	once bool
 
-	data := cData(3000)
-	o := refOptions{check: flagCRC64, dictCode: 20}
-	first := refStream(o, refBlocks(t, data[:500], 0))
-	second := refStream(o, refBlocks(t, data[500:], 700))
+	pos int64
+	// ReadAt is called from every worker.
+	told atomic.Bool
+}
 
-	// kind is how a reading ended: whole, cut short, corrupt, or otherwise.
-	kind := func(file []byte, n int, end error) string {
-		r, err := xz.NewReader(&failing{file: file, n: n, err: end})
-		if err == nil {
-			_, err = io.ReadAll(r)
-		}
-
-		switch {
-		case err == nil:
-			return "whole"
-		case errors.Is(err, io.ErrUnexpectedEOF):
-			return "cut short"
-		case errors.Is(err, xz.ErrCorrupt):
-			return "corrupt"
-		default:
-			return err.Error()
-		}
+func (u *unreadable) ReadAt(p []byte, off int64) (int, error) {
+	stop := int64(len(u.file))
+	if off <= u.at {
+		stop = u.at
 	}
 
-	wrapped := fmt.Errorf("gone: %w", io.EOF)
+	n := 0
+	if off < stop {
+		n = copy(p, u.file[off:stop])
+	}
 
-	for name, file := range map[string][]byte{
-		"one block":                           first,
-		"several blocks":                      second,
-		"two streams and the padding between": slices.Concat(first, make([]byte, 4), second),
+	switch {
+	case n == len(p) && (!u.early || off+int64(n) != u.at):
+		return n, nil
+	case stop != u.at, u.told.Swap(true) && u.once:
+		return n, io.EOF
+	default:
+		return n, u.err
+	}
+}
+
+func (u *unreadable) Read(p []byte) (int, error) {
+	n, err := u.ReadAt(p, u.pos)
+	u.pos += int64(n)
+
+	return n, err
+}
+
+func (u *unreadable) Seek(offset int64, whence int) (int64, error) {
+	switch whence {
+	case io.SeekCurrent:
+		offset += u.pos
+	case io.SeekEnd:
+		offset += int64(len(u.file))
+	}
+
+	u.pos = offset
+
+	return offset, nil
+}
+
+// TestContractSourceErrorsWrappingTheEnd: an error of the source "is
+// returned as it is. The input's end is io.EOF itself, never an error
+// wrapping it": a source that fails with an error wrapping io.EOF, or one
+// wrapping io.ErrUnexpectedEOF, has failed, wherever it does: in a stream
+// header, a block, an index, a footer, the padding between two streams, or
+// where the file ends. Each file is read with every byte of it in turn the
+// one its source cannot serve, in order, as one stream, in order with
+// workers and by offset with workers, with Read and with WriteTo, and the
+// reading ends with the source's error, the same one, which the reader
+// keeps; so it does when the source says its error along with the bytes
+// before, and when it says io.EOF once it has said its error. Only a
+// reading by offset of a file that is all there ends whole: it knows the
+// size and asks for nothing past it. A file of one block is read in order,
+// whatever its source.
+func TestContractSourceErrorsWrappingTheEnd(t *testing.T) {
+	t.Parallel()
+
+	data := cData(1200)
+	o := refOptions{check: flagCRC64, dictCode: 20}
+	first := refStream(o, refBlocks(t, data[:200], 0))
+	second := refStream(o, refBlocks(t, data[200:], 300))
+
+	files := []struct {
+		name            string
+		file            []byte
+		streams, blocks int
+	}{
+		{"one block", first, 1, 1},
+		{"several blocks", second, 1, 4},
+		{"two streams and the padding between", slices.Concat(first, make([]byte, 4), second), 2, 5},
+	}
+
+	inOrder := func(u *unreadable) io.Reader { return struct{ io.Reader }{u} }
+
+	modes := []struct {
+		name      string
+		oneStream bool
+		byOffset  bool
+		open      func(u *unreadable) (*xz.Reader, error)
+	}{
+		{"in order", false, false, func(u *unreadable) (*xz.Reader, error) {
+			return xz.NewReader(inOrder(u))
+		}},
+		{"one stream", true, false, func(u *unreadable) (*xz.Reader, error) {
+			return xz.NewReader(inOrder(u), xz.WithSingleStream())
+		}},
+		{"workers on a stream", false, false, func(u *unreadable) (*xz.Reader, error) {
+			return xz.NewReader(inOrder(u), xz.WithWorkers(4))
+		}},
+		{"workers", false, true, func(u *unreadable) (*xz.Reader, error) {
+			return xz.NewReader(u, xz.WithWorkers(4))
+		}},
+	}
+
+	// A source that says io.EOF after its error is not read by offset: what
+	// reading the indexes met is not kept, and the file is then read in
+	// order from a source that has said its error already.
+	sources := []struct {
+		name        string
+		early, once bool
+		byOffset    bool
+	}{
+		{"its error for good", false, false, true},
+		{"its error along with the bytes before", true, false, true},
+		{"its error once", false, true, false},
+	}
+
+	// read is how reading u ends, with Read or with WriteTo, and what the
+	// reader says when asked again, either way.
+	read := func(open func(u *unreadable) (*xz.Reader, error), u *unreadable, writeTo bool) (end, read, written error) {
+		r, err := open(u)
+		if err != nil {
+			return err, err, err
+		}
+
+		defer func() { _ = r.Close() }()
+
+		if writeTo {
+			_, end = r.WriteTo(io.Discard)
+		} else {
+			_, end = io.ReadAll(r)
+		}
+
+		_, read = r.Read(make([]byte, 16))
+		_, written = r.WriteTo(io.Discard)
+
+		return end, read, written
+	}
+
+	for _, cause := range []error{
+		fmt.Errorf("gone: %w", io.EOF),
+		fmt.Errorf("gone: %w", io.ErrUnexpectedEOF),
 	} {
-		for n := range file {
-			if plain, wrap := kind(file, n, io.EOF), kind(file, n, wrapped); plain != wrap {
-				t.Errorf("%s, cut at %d of %d: %q with io.EOF, %q with an error wrapping it",
-					name, n, len(file), plain, wrap)
+		for _, m := range modes {
+			for _, f := range files {
+				if m.oneStream && f.streams > 1 {
+					continue
+				}
+
+				for _, s := range sources {
+					if m.byOffset && !s.byOffset {
+						continue
+					}
+
+					for at := range len(f.file) + 1 {
+						for _, writeTo := range []bool{false, true} {
+							// What the reading ends with, and a later Read.
+							want, again := cause, cause
+							if m.byOffset && f.blocks > 1 && at == len(f.file) {
+								want, again = nil, io.EOF
+							}
+
+							u := &unreadable{file: f.file, at: int64(at), err: cause, early: s.early, once: s.once}
+
+							end, read, written := read(m.open, u, writeTo)
+							//nolint:errorlint // the same error, untouched
+							if end != want || read != again || written != want {
+								t.Errorf(
+									"%s, %s, byte %d of %d says %q, %s, WriteTo %t: %v, then Read %v and WriteTo %v; want %v, %v, %v",
+									m.name,
+									f.name,
+									at,
+									len(f.file),
+									cause,
+									s.name,
+									writeTo,
+									end,
+									read,
+									written,
+									want,
+									again,
+									want,
+								)
+							}
+						}
+					}
+				}
 			}
 		}
+	}
+}
+
+// TestContractSourceErrorWhereARecordEndsABlock: with workers, a block
+// that goes on past where its index record ends it is ErrCorrupt in a file
+// that is all there. A source that says an error along with the last bytes
+// the record gives the block has failed, and its error "is returned as it
+// is", one that wraps io.EOF or io.ErrUnexpectedEOF like any other.
+func TestContractSourceErrorWhereARecordEndsABlock(t *testing.T) {
+	t.Parallel()
+
+	o := refOptions{check: flagCRC64, dictCode: 20}
+	blocks := refBlocks(t, cData(1200), 300)
+
+	// Four bytes taken from the first block's record and given to the
+	// second's: the indexes read, and the first block is cut in its check.
+	file := lyingIndex(lyingIndex(refStream(o, blocks), 0, 0, -4), 1, 0, 4)
+	end := int64(12 + len(refBlockHeader(o, blocks[0])) + len(refPad(bytes.Clone(blocks[0].lzma2))) + 8 - 4)
+
+	r, err := xz.NewReader(bytes.NewReader(file), xz.WithWorkers(4))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err = io.ReadAll(r); !errors.Is(err, xz.ErrCorrupt) {
+		t.Errorf("a file that is all there: %v, want ErrCorrupt", err)
+	}
+
+	_ = r.Close()
+
+	for _, cause := range []error{
+		errors.New("source failed"),
+		fmt.Errorf("gone: %w", io.EOF),
+		fmt.Errorf("gone: %w", io.ErrUnexpectedEOF),
+	} {
+		r, err = xz.NewReader(&unreadable{file: file, at: end, err: cause, early: true}, xz.WithWorkers(4))
+		if err != nil {
+			t.Fatalf("%q: opening: %v", cause, err)
+		}
+
+		_, err = io.ReadAll(r)
+		//nolint:errorlint // the same error, untouched
+		if err != cause {
+			t.Errorf("a source that says %q there: %v, want its error as it is", cause, err)
+		}
+
+		_ = r.Close()
 	}
 }
 

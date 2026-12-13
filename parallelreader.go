@@ -275,7 +275,7 @@ func readFullAt(xz io.ReaderAt, p []byte, off int64) error {
 	switch {
 	case n == len(p):
 		return nil
-	case errors.Is(err, io.EOF):
+	case isEOF(err):
 		return io.ErrUnexpectedEOF
 	case err == nil:
 		return io.ErrShortBuffer
@@ -502,7 +502,7 @@ func joinStreams(streams [][]blockDesc) []blockDesc {
 // out of bytes means the index's own record count disagrees with its size.
 // Left bare, the EOF matched neither sentinel.
 func indexEOF(err error) error {
-	if errors.Is(err, io.EOF) {
+	if isEOF(err) {
 		return corruptf("xz: index ends before its records do")
 	}
 
@@ -699,7 +699,7 @@ func (d *parallelDecoder) decodeBlock(bd *blockDesc, bufp *[]byte, s *workerScra
 		// The section reader ends where the index says the block ends,
 		// so running out of bytes inside the header is a header claiming
 		// more than the block holds, never the end of the stream.
-		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		if isEOF(err) || isUnexpectedEOF(err) {
 			return nil, corruptf("xz: block header at offset %d runs past the end of the block", bd.offset)
 		}
 
@@ -753,7 +753,7 @@ func (d *parallelDecoder) decodeBlock(bd *blockDesc, bufp *[]byte, s *workerScra
 		return nil, corruptf("xz: block longer than index record")
 	}
 
-	if !errors.Is(err, io.EOF) {
+	if !isEOF(err) {
 		return nil, blockEnd(err, sr, bd)
 	}
 
@@ -771,9 +771,9 @@ func (d *parallelDecoder) decodeBlock(bd *blockDesc, bufp *[]byte, s *workerScra
 // is all there. Only a source serving less than the section is cut short.
 func blockEnd(err error, sr *io.SectionReader, bd *blockDesc) error {
 	switch {
-	case errors.Is(err, io.EOF):
+	case isEOF(err):
 		return corruptf("xz: block at offset %d is shorter than its index record", bd.offset)
-	case errors.Is(err, io.ErrUnexpectedEOF):
+	case isUnexpectedEOF(err):
 		if pos, serr := sr.Seek(0, io.SeekCurrent); serr == nil && pos == sr.Size() {
 			return corruptf("xz: block at offset %d is longer than its index record", bd.offset)
 		}
@@ -792,7 +792,7 @@ func (r *parallelReader) Read(p []byte) (n int, err error) {
 	for n < len(p) {
 		if r.curPos == len(r.cur) {
 			if err = r.nextBlock(); err != nil {
-				if !errors.Is(err, io.EOF) {
+				if !isEOF(err) {
 					r.dec.stop()
 				}
 
@@ -819,7 +819,7 @@ func (r *parallelReader) WriteTo(w io.Writer) (n int64, err error) {
 	// caller checking err would otherwise see a fully drained stream as an
 	// error.
 	if err = r.begin(); err != nil {
-		if errors.Is(err, io.EOF) {
+		if isEOF(err) {
 			return 0, nil
 		}
 
@@ -829,7 +829,7 @@ func (r *parallelReader) WriteTo(w io.Writer) (n int64, err error) {
 	for {
 		if r.curPos == len(r.cur) {
 			if err = r.nextBlock(); err != nil {
-				if errors.Is(err, io.EOF) {
+				if isEOF(err) {
 					// Record EOF so later calls stay consistent, but
 					// report success: WriterTo stops at EOF, it does
 					// not fail at it.
@@ -923,7 +923,7 @@ func (r *parallelReader) nextBlock() error {
 			// The end of the stream is the closed queue above, never a
 			// block result: a worker reporting io.EOF found its block cut
 			// short. Say so rather than let Read take it for a clean end.
-			if errors.Is(res.err, io.EOF) && !errors.Is(res.err, io.ErrUnexpectedEOF) {
+			if isEOF(res.err) {
 				return io.ErrUnexpectedEOF
 			}
 
