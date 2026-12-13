@@ -1620,10 +1620,10 @@ func (f *failOnce) Read(p []byte) (int, error) {
 }
 
 // TestContractInputEndingAtEveryByte: "An I/O error from the underlying
-// reader matches neither sentinel and is returned as it is, with one
-// exception: input that ends inside a stream, with io.EOF or an error
-// wrapping it, is reported as io.ErrUnexpectedEOF. A reader keeps what it
-// failed with: every later Read returns it." Held at every byte of a stream
+// reader matches neither sentinel and is returned as it is. The input's end
+// is io.EOF itself, never an error wrapping it, and inside a stream it is
+// reported as io.ErrUnexpectedEOF. A reader keeps what it failed with:
+// every later Read returns it." Held at every byte of a stream
 // of each kind, so in a header, a chunk header, a compressed and a stored
 // chunk, the data, the end marker and the range coder's last bytes:
 //
@@ -1632,8 +1632,9 @@ func (f *failOnce) Read(p []byte) (int, error) {
 //   - A source that hands over its last bytes together with io.EOF, which
 //     io.Reader allows, is read to the same bytes as one that says io.EOF
 //     after them.
-//   - A source failing there is its own error, and stays the reader's
-//     though the source would say io.EOF if asked again.
+//   - A source failing there is its own error, the same one, and stays the
+//     reader's though the source would say io.EOF if asked again; so is an
+//     error that wraps io.EOF, and one that wraps io.ErrUnexpectedEOF.
 func TestContractInputEndingAtEveryByte(t *testing.T) {
 	t.Parallel()
 
@@ -1661,7 +1662,11 @@ func TestContractInputEndingAtEveryByte(t *testing.T) {
 		return sequence
 	}
 
-	errSource := errors.New("source failed")
+	causes := []error{
+		errors.New("source failed"),
+		fmt.Errorf("gone: %w", io.EOF),
+		fmt.Errorf("gone: %w", io.ErrUnexpectedEOF),
+	}
 
 	open1 := func(in io.Reader) (io.Reader, error) { return lzma.NewReader(in) }
 	open2 := func(in io.Reader) (io.Reader, error) { return lzma.NewReader2(in, defaultDict) }
@@ -1728,18 +1733,34 @@ func TestContractInputEndingAtEveryByte(t *testing.T) {
 					name, n, len(with), err, len(ended))
 			}
 
-			r, err = tc.open(&failOnce{data: tc.stream, n: n, err: errSource})
-			if err == nil {
-				_, err = io.ReadAll(r)
+			for _, cause := range causes {
+				r, err = tc.open(&failOnce{data: tc.stream, n: n, err: cause})
+				if err == nil {
+					_, err = io.ReadAll(r)
 
-				if k, again := r.Read(make([]byte, 16)); k != 0 || !errors.Is(again, errSource) {
-					t.Errorf("%s, the source failing at %d, a later Read: %d bytes, %v; want none and its error",
-						name, n, k, again)
+					//nolint:errorlint // the same error, untouched
+					if k, again := r.Read(make([]byte, 16)); k != 0 || again != cause {
+						t.Errorf(
+							"%s, the source failing at %d with %q, a later Read: %d bytes, %v; want none and its error",
+							name,
+							n,
+							cause,
+							k,
+							again,
+						)
+					}
 				}
-			}
 
-			if !errors.Is(err, errSource) || errors.Is(err, lzma.ErrCorrupt) || errors.Is(err, lzma.ErrUnsupported) {
-				t.Errorf("%s, the source failing at %d: %v; want the source's error and neither sentinel", name, n, err)
+				//nolint:errorlint // the same error, untouched
+				if err != cause {
+					t.Errorf(
+						"%s, the source failing at %d: %v; want the source's error %q as it is",
+						name,
+						n,
+						err,
+						cause,
+					)
+				}
 			}
 		}
 	}

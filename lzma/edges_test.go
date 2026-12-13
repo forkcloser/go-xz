@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math/rand/v2"
 	"testing"
 
 	"github.com/forkcloser/go-xz/v2/internal/lzmaspec"
@@ -163,14 +162,17 @@ func (f *failAfter) Read(p []byte) (int, error) {
 }
 
 // TestEdgeSourceErrors: an error of the source comes back as it is and
-// matches neither sentinel; an end of input inside a stream, io.EOF or an
-// error wrapping it, is io.ErrUnexpectedEOF; and either reader returns what
-// it failed with on every later Read.
+// matches neither sentinel, one that wraps io.EOF or io.ErrUnexpectedEOF
+// like any other; an end of input inside a stream, io.EOF itself, is
+// io.ErrUnexpectedEOF; and either reader returns what it failed with on
+// every later Read.
 func TestEdgeSourceErrors(t *testing.T) {
 	t.Parallel()
 
 	data := bytes.Repeat([]byte("the quick brown fox "), 400)
 	errSource := errors.New("source failed")
+	wrappedEnd := fmt.Errorf("gone: %w", io.EOF)
+	wrappedCut := fmt.Errorf("gone: %w", io.ErrUnexpectedEOF)
 
 	readers := map[string]struct {
 		stream []byte
@@ -185,11 +187,12 @@ func TestEdgeSourceErrors(t *testing.T) {
 		cause, want error
 		asItIs      bool
 	}{
-		"an error":            {errSource, errSource, true},
-		"a wrapped error":     {fmt.Errorf("read: %w", errSource), errSource, true},
-		"io.EOF":              {io.EOF, io.ErrUnexpectedEOF, false},
-		"wrapping io.EOF":     {fmt.Errorf("gone: %w", io.EOF), io.ErrUnexpectedEOF, false},
-		"io.ErrUnexpectedEOF": {io.ErrUnexpectedEOF, io.ErrUnexpectedEOF, true},
+		"an error":                     {errSource, errSource, true},
+		"a wrapped error":              {fmt.Errorf("read: %w", errSource), errSource, true},
+		"io.EOF":                       {io.EOF, io.ErrUnexpectedEOF, false},
+		"wrapping io.EOF":              {wrappedEnd, wrappedEnd, true},
+		"io.ErrUnexpectedEOF":          {io.ErrUnexpectedEOF, io.ErrUnexpectedEOF, true},
+		"wrapping io.ErrUnexpectedEOF": {wrappedCut, wrappedCut, true},
 	}
 
 	for name, rd := range readers {
@@ -213,73 +216,6 @@ func TestEdgeSourceErrors(t *testing.T) {
 					t.Errorf("%s, %s: Read %d after the error: %d bytes, %v; want 0 and the same error",
 						name, what, i+2, n, again)
 				}
-			}
-		}
-	}
-}
-
-// TestEdgeEndOfInputWrapped: input that ends "with io.EOF or an error
-// wrapping it" says the same of a stream wherever it ends: in the header,
-// in a chunk header, in the data, or at the end of a sized stream that
-// carries a marker. Each stream is cut at every byte and read twice, from a
-// source ending with io.EOF and from one ending with an error that wraps
-// it; both readings end the same way.
-func TestEdgeEndOfInputWrapped(t *testing.T) {
-	t.Parallel()
-
-	text := []byte("the quick brown fox jumps over the lazy dog")
-
-	// Bytes no encoder shortens, so the LZMA2 writer stores them.
-	rng := rand.New(rand.NewPCG(3, 5))
-	random := make([]byte, 3000)
-
-	for i := range random {
-		random[i] = byte(rng.Uint32())
-	}
-
-	classicWith := func(opts ...lzma.Option) []byte {
-		return classic(t, wcase{opts: opts}, text)
-	}
-
-	open2 := func(in io.Reader) (io.Reader, error) { return lzma.NewReader2(in, 8<<20) }
-	open1 := func(in io.Reader) (io.Reader, error) { return lzma.NewReader(in) }
-
-	// kind is how a reading ended: whole, cut short, corrupt, or otherwise.
-	kind := func(open func(io.Reader) (io.Reader, error), stream []byte, n int, end error) string {
-		r, err := open(&failAfter{data: stream, n: n, err: end})
-		if err == nil {
-			_, err = io.ReadAll(r)
-		}
-
-		switch {
-		case err == nil:
-			return "whole"
-		case errors.Is(err, io.ErrUnexpectedEOF):
-			return "cut short"
-		case errors.Is(err, lzma.ErrCorrupt):
-			return "corrupt"
-		default:
-			return err.Error()
-		}
-	}
-
-	wrapped := fmt.Errorf("gone: %w", io.EOF)
-
-	for name, tc := range map[string]struct {
-		stream []byte
-		open   func(io.Reader) (io.Reader, error)
-	}{
-		"classic, a marker":            {classicWith(), open1},
-		"classic, a size":              {classicWith(lzma.WithSize(int64(len(text)))), open1},
-		"classic, a size and a marker": {classicWith(lzma.WithSize(int64(len(text))), lzma.WithEOSMarker()), open1},
-		"lzma2, compressed chunks":     {lzma2Stream(t, bytes.Repeat(text, 4)), open2},
-		"lzma2, uncompressed chunks":   {lzma2Stream(t, random), open2},
-	} {
-		for n := range len(tc.stream) {
-			plain, wrap := kind(tc.open, tc.stream, n, io.EOF), kind(tc.open, tc.stream, n, wrapped)
-			if plain != wrap {
-				t.Errorf("%s, cut at %d of %d: %q with io.EOF, %q with an error wrapping it",
-					name, n, len(tc.stream), plain, wrap)
 			}
 		}
 	}

@@ -12,7 +12,6 @@ package lzma
 
 import (
 	"bufio"
-	"errors"
 	"io"
 
 	"github.com/forkcloser/go-xz/v2/internal/bytereader"
@@ -83,7 +82,7 @@ func NewReader(lzma io.Reader, opts ...Option) (r *Reader, err error) {
 	// bufio.Reader's Read hands such an answer through.
 	data := make([]byte, HeaderLen)
 	if _, err = io.ReadFull(&bytereader.Progress{R: lzma}, data); err != nil {
-		if errors.Is(err, io.EOF) {
+		if isEOF(err) {
 			return nil, io.ErrUnexpectedEOF
 		}
 

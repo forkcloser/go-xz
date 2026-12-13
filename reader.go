@@ -149,7 +149,7 @@ func NewReader(xz io.Reader, opts ...Option) (r *Reader, err error) {
 
 	if r.sr, err = o.newStreamReader(r.xz, &r.lz, &r.hdr); err != nil {
 		switch {
-		case errors.Is(err, io.EOF):
+		case isEOF(err):
 			err = io.ErrUnexpectedEOF
 		case errors.Is(err, errPadding):
 			// Padding is between streams or after the last; a file that
@@ -251,7 +251,7 @@ func (r *Reader) WriteTo(w io.Writer) (int64, error) {
 		}
 
 		if err != nil {
-			if errors.Is(err, io.EOF) {
+			if isEOF(err) {
 				return n, nil
 			}
 
@@ -319,7 +319,7 @@ func (r *Reader) readStreams(p []byte) (n int, err error) {
 					// A Read that returns (0, nil) is allowed and says
 					// nothing either way; ask again.
 					continue
-				case errors.Is(err, io.EOF):
+				case isEOF(err):
 					return n, io.EOF
 				default:
 					return n, err
@@ -342,7 +342,7 @@ func (r *Reader) readStreams(p []byte) (n int, err error) {
 		n += k
 
 		if err != nil {
-			if errors.Is(err, io.EOF) {
+			if isEOF(err) {
 				r.sr = nil
 				continue
 			}
@@ -364,17 +364,7 @@ func (o *options) newStreamReader(
 ) (r *streamReader, err error) {
 	k, err := io.ReadFull(xz, data[:4])
 	if err != nil {
-		// io.ReadFull makes io.ErrUnexpectedEOF of an io.EOF that comes
-		// after some bytes, and not of an error wrapping it, which is the
-		// same end of the input.
-		if errors.Is(err, io.EOF) {
-			err = io.EOF
-			if k > 0 {
-				err = io.ErrUnexpectedEOF
-			}
-		}
-
-		if errors.Is(err, io.ErrUnexpectedEOF) && allZeros(data[:k]) {
+		if isUnexpectedEOF(err) && allZeros(data[:k]) {
 			// Padding comes in whole groups of four zero bytes; fewer at
 			// the end is the file's fault, where a non-zero byte starts a
 			// stream header and running out inside it is the input ending.
@@ -389,7 +379,7 @@ func (o *options) newStreamReader(
 	}
 
 	if _, err = io.ReadFull(xz, data[4:]); err != nil {
-		if errors.Is(err, io.EOF) {
+		if isEOF(err) {
 			err = io.ErrUnexpectedEOF
 		}
 
@@ -429,7 +419,7 @@ func (r *streamReader) Read(p []byte) (n int, err error) {
 					return n, io.EOF
 				}
 
-				if errors.Is(err, io.EOF) {
+				if isEOF(err) {
 					// Every xz stream ends with an index and a footer, even
 					// one with no blocks: running out of input where the
 					// next block header or the index indicator should be is
@@ -451,7 +441,7 @@ func (r *streamReader) Read(p []byte) (n int, err error) {
 		n += k
 
 		if err != nil {
-			if !errors.Is(err, io.EOF) {
+			if !isEOF(err) {
 				return n, err
 			}
 
@@ -467,7 +457,7 @@ func (r *streamReader) Read(p []byte) (n int, err error) {
 func (r *streamReader) readTail() error {
 	index, n, err := readIndexBody(r.xz, len(r.index), -1)
 	if err != nil {
-		if errors.Is(err, io.EOF) {
+		if isEOF(err) {
 			err = io.ErrUnexpectedEOF
 		}
 
@@ -483,7 +473,7 @@ func (r *streamReader) readTail() error {
 
 	p := make([]byte, footerLen)
 	if _, err = io.ReadFull(r.xz, p); err != nil {
-		if errors.Is(err, io.EOF) {
+		if isEOF(err) {
 			err = io.ErrUnexpectedEOF
 		}
 
@@ -574,7 +564,7 @@ func (br *blockReader) Read(p []byte) (n int, err error) {
 		return n, corruptf("xz: wrong compressed size for block")
 	}
 
-	if !errors.Is(err, io.EOF) {
+	if !isEOF(err) {
 		return n, err
 	}
 
@@ -591,7 +581,7 @@ func (br *blockReader) Read(p []byte) (n int, err error) {
 
 	q := make([]byte, k+s, k+2*s)
 	if _, err = io.ReadFull(br.lxz.r, q); err != nil {
-		if errors.Is(err, io.EOF) {
+		if isEOF(err) {
 			err = io.ErrUnexpectedEOF
 		}
 

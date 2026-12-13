@@ -335,7 +335,7 @@ func readBlockHeader(r io.Reader, buf *[maxBlockHeaderLen]byte) (h *blockHeader,
 // whose CRC-32 held: running out of the header's bytes is a field running
 // past the header's end, which is the header's fault, never a short input.
 func headerFieldError(err error) error {
-	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+	if isEOF(err) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return corruptf("xz: block header field runs past the header's end")
 	}
 

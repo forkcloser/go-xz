@@ -6,7 +6,6 @@ package xz
 
 import (
 	"encoding/binary"
-	"errors"
 	"io"
 
 	"github.com/forkcloser/go-xz/v2/internal/filters"
@@ -148,13 +147,13 @@ func (br *bcjReader) fill() error {
 	switch {
 	case n > 0:
 		br.done = br.bcj.Code(br.buf[:br.end])
-	case errors.Is(err, io.EOF):
+	case isEOF(err):
 		br.eof = true
 		br.done = br.end
 		err = nil
 	}
 
-	if err != nil && !errors.Is(err, io.EOF) {
+	if err != nil && !isEOF(err) {
 		return err
 	}
 

@@ -154,7 +154,7 @@ func (d *decoder) decompress() error {
 			}
 
 			return io.EOF
-		case errors.Is(err, io.EOF):
+		case isEOF(err):
 			d.eos = true
 			return io.ErrUnexpectedEOF
 		default:
@@ -193,7 +193,7 @@ func (d *decoder) sizeReached() error {
 		switch {
 		case err == nil:
 			return errSize
-		case errors.Is(err, io.EOF):
+		case isEOF(err):
 			return io.ErrUnexpectedEOF
 		case errors.Is(err, errEOS):
 			// The end-of-stream marker: the stream ended where it should,

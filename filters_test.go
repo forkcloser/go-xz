@@ -565,14 +565,32 @@ func TestFiltersPassErrorsOn(t *testing.T) {
 			noChunk[12+(int(file[12])+1)*4] = 0x7F
 
 			for wname, workers := range map[string][]xz.Option{"in order": nil, "workers": {xz.WithWorkers(4)}} {
-				got, err := read(&failing{file: file, n: len(file) / 2, err: errSource}, workers...)
-				if !errors.Is(err, errSource) || errors.Is(err, xz.ErrCorrupt) {
-					t.Errorf("%s, %s: the source fails: %v, want the source's error", name, wname, err)
-				}
+				// A source that says io.EOF once it has said its error has
+				// failed all the same.
+				for _, once := range []bool{false, true} {
+					for _, cause := range []error{
+						errSource,
+						fmt.Errorf("gone: %w", io.EOF),
+						fmt.Errorf("gone: %w", io.ErrUnexpectedEOF),
+					} {
+						got, failed := read(&failing{file: file, n: len(file) / 2, err: cause, once: once}, workers...)
+						if !errors.Is(failed, cause) || errors.Is(failed, xz.ErrCorrupt) {
+							t.Errorf("%s, %s: the source fails with %q, once %t: %v, want the source's error",
+								name, wname, cause, once, failed)
+						}
 
-				if !bytes.HasPrefix(input, got) {
-					t.Errorf("%s, %s: the source fails: the %d bytes read before it differ from the data at %d",
-						name, wname, len(got), firstDiff(got, input))
+						if !bytes.HasPrefix(input, got) {
+							t.Errorf(
+								"%s, %s: the source fails with %q, once %t: the %d bytes read before it differ from the data at %d",
+								name,
+								wname,
+								cause,
+								once,
+								len(got),
+								firstDiff(got, input),
+							)
+						}
+					}
 				}
 
 				_, err = read(&failing{file: file, n: len(file) / 2, err: io.EOF}, workers...)

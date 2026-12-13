@@ -25,9 +25,9 @@ var (
 	// ErrCorrupt reports that the data being read is not a valid xz stream:
 	// bad magic, a failed checksum, sizes that disagree, a reserved field
 	// that is set. Every such error from this package matches it. An I/O
-	// error from the underlying reader does not: it is returned as it is,
-	// except that input ending inside a stream, with io.EOF or an error
-	// wrapping it, is io.ErrUnexpectedEOF.
+	// error from the underlying reader does not: it is returned as it is.
+	// The input's end is io.EOF itself, never an error wrapping it, and
+	// inside a stream it is io.ErrUnexpectedEOF.
 	ErrCorrupt = errors.New("xz: corrupt input")
 
 	// ErrClosed reports that a reader or writer was used after Close. A
@@ -101,3 +101,15 @@ var (
 	_ io.WriterTo    = (*Reader)(nil)
 	_ io.WriteCloser = (*Writer)(nil)
 )
+
+// isEOF is whether err is io.EOF itself: the end of what was being read.
+// Never errors.Is: an error that wraps io.EOF is its reader's failure, and
+// taken for the end it makes a whole file of the part that was read.
+func isEOF(err error) bool {
+	return err == io.EOF //nolint:errorlint // by identity, as above
+}
+
+// isUnexpectedEOF is whether err is io.ErrUnexpectedEOF itself, as isEOF.
+func isUnexpectedEOF(err error) bool {
+	return err == io.ErrUnexpectedEOF //nolint:errorlint,err113 // by identity, as isEOF
+}

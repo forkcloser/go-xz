@@ -7,6 +7,7 @@ package lzma
 import (
 	"errors"
 	"fmt"
+	"io"
 )
 
 // Sentinel errors that callers can test for with errors.Is.
@@ -15,8 +16,8 @@ import (
 // caller is between a stream that is not valid LZMA or LZMA2 and a source
 // that failed underneath the decoder: the first means reject the input, the
 // second says nothing about it. An I/O error from the underlying reader
-// matches neither sentinel and is returned as it is, with one exception:
-// input that ends inside a stream, with io.EOF or an error wrapping it, is
+// matches neither sentinel and is returned as it is. The input's end is
+// io.EOF itself, never an error wrapping it, and inside a stream it is
 // reported as io.ErrUnexpectedEOF. A reader keeps what it failed with:
 // every later Read returns it.
 //
@@ -59,4 +60,11 @@ func corruptf(format string, args ...any) error {
 // unsupportedf builds an error that matches ErrUnsupported.
 func unsupportedf(format string, args ...any) error {
 	return &kindError{msg: fmt.Sprintf(format, args...), kind: ErrUnsupported}
+}
+
+// isEOF is whether err is io.EOF itself: the end of what was being read.
+// Never errors.Is: an error that wraps io.EOF is its reader's failure, and
+// taken for the end it makes a whole stream of the part that was read.
+func isEOF(err error) bool {
+	return err == io.EOF //nolint:errorlint // by identity, as above
 }
