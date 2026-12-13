@@ -127,7 +127,8 @@ func WithSingleStream() Option {
 // made it: the reader uses as many of its workers as keep all of that
 // within its memory limit (WithMemoryLimit), and reads in order a file
 // whose blocks are too large for two. It must be closed when abandoned
-// before io.EOF.
+// before io.EOF, and holds none of those blocks once it is closed or read
+// to its end.
 //
 // A writer given any value but one cuts the data into blocks of
 // WithBlockSize, or without it of three times the dictionary size and at
