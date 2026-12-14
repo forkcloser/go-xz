@@ -277,9 +277,9 @@ suite runs on Linux (amd64, arm64), Windows (amd64, arm64) and macOS
 
 Every task runs through `just`: `just lint` and `just test` are the whole
 gate. `just test` fetches the pinned XZ Utils binary for the host on its
-first run, into `.build`, and runs the differential test against upstream,
-`just test-upstreamdiff`, which fetches upstream's module. `just bench` runs
-the benchmarks. The tooling is the organization's; see
+first run, into `.build`, and runs the differential test against upstream
+with the rest, which fetches upstream's module. `just bench` runs the
+benchmarks. The tooling is the organization's; see
 [CONTRIBUTING](https://github.com/forkcloser/.github/blob/main/.github/CONTRIBUTING.md).
 
 ## Security
