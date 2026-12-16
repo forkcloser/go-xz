@@ -5,51 +5,52 @@
 # fetches this host's and puts it on the tests' PATH as xz-utils. The archive
 # is named for its platform alone, so a testbin release moves `version:` and
 # nothing else, whatever XZ Utils it builds: which one that is, the recipe
-# prints. The attestation is held to testbin's release workflow by name: a
-# workflow renamed there fails the next refresh, closed.
+# prints. The attestation is held to testbin as the repository the archive
+# was built from, to the release's tag, and to the workflow that signed it:
+# limen's matrix release lane, which testbin's releases go through.
 pins:
   - name: xz-utils-linux-amd64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-linux-amd64.tar.gz
-    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml refs/tags/v${version}
+    verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.5.2
-      source: 260352cf2624001afa659d801c01d8115153336dc2a97aa7fb8fb91126cd4c0c
-      sha256: 086eb47fd05606939a27a59549c0eda33e31cbf901bf8d02c7d23fbd99c3c62e
+      version: 0.6.0
+      source: 110f3463da48dbac06fe8f64880e274dd2fa01de5fbd94aa9f959c579481d3bf
+      sha256: 298e4042b80b48bc913f2f9ca56af7012e6ce3f897ae12910f1ea1bd68134153
   - name: xz-utils-linux-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-linux-arm64.tar.gz
-    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml refs/tags/v${version}
+    verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.5.2
-      source: 7eb7b19b7b6004376270582b92192c4f987755ca486b429dc2d3726b8731be33
-      sha256: ffdd16d4a68f6407f3b64cc477b9a3c486587e12757bf907c32cc154ee47020c
+      version: 0.6.0
+      source: 4e5bcc403967a9770b6af79500bb8052ebc6edf5e109d78be95da8f840d5d407
+      sha256: 9f6851e7332468f4da53a177cf7f7aba617ee75aadfa87d65992d6aedfa21d74
   - name: xz-utils-darwin-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-darwin-arm64.tar.gz
-    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml refs/tags/v${version}
+    verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.5.2
-      source: 75377fee7193eceafb0f0653202060c9e9342fb3589dbcafca1abaa75deefdf6
-      sha256: f0fdd7075d6afe659b6f9591e70873830aec9286ea5faeb29ed17b1f19db33cd
+      version: 0.6.0
+      source: dfebdaa5f983b152788a51df24e64d003aae4f1e86c476fedce10cb18978fa87
+      sha256: 551f6f3237fc35e4188903194c1b55aa2b2a0591e51948b3c07408366ffa647e
   - name: xz-utils-windows-amd64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-windows-amd64.tar.gz
-    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml refs/tags/v${version}
+    verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.5.2
-      source: d239ef4a9e215959629a2db826454aa65156840e718a11e0575694e5cf262a66
-      sha256: 7fff5dabd50a6d2754c913ab4d31f1d90cd6ce890c76b52c6f7332942a98a331
+      version: 0.6.0
+      source: 6b874d3b5a9373df08a68772dfebd42c0a0eed4d2380975694d4b8c3bdb60c60
+      sha256: 77379cd1877c8ef55455ab7683417006a91cd33607ee905b9be9f189342e7237
   - name: xz-utils-windows-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.5.2
+    version: 0.6.0
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-windows-arm64.tar.gz
-    verify: github-attestation packcloser/testbin packcloser/testbin/.github/workflows/release.yaml refs/tags/v${version}
+    verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.5.2
-      source: 6158314ff6fafc2549c48f2cd94e06356b1ba392195109c93730844022565092
-      sha256: 87a25c8e7ef54367c5338d1eb1b36a94b4a856669b4f6e033331af158f4a81c2
+      version: 0.6.0
+      source: 03655b24a7d9b34f8bd15437e0241855faafd1ab90da1761e1eca22d97740749
+      sha256: 86ec638fdd0dfc9803d7cbb0a746b1ea013eb5e51e7ed45f260444258e8f6559
