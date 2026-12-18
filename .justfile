@@ -7,6 +7,11 @@ import '.limen/just/main.just'
 # importing file's definition wins. Keep the rest identical to main.just's.
 export PATH := if os() == 'windows' { justfile_directory() / '.build' / 'xz-utils' / 'bin' + ';' + hermetic_bin + ';' + env_var('PATH') } else { justfile_directory() / '.build' / 'xz-utils' / 'bin' + ':' + hermetic_bin + ':/usr/bin:/bin:/usr/sbin:/sbin' }
 
+# The budget of each Go test lane. The race lane takes four and a half
+# minutes on a CI runner and over three times that on a slow one: under the
+# default of ten a slow runner fails it with nothing hung.
+export TEST_GO_TIMEOUT := '30m'
+
 # The FIRST recipe defined here becomes `just`'s default.
 lint: do::lint::go::default do::lint::go::deadcode do::lint::default
 fix: do::fix::go::default do::fix::default
