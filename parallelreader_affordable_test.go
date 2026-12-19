@@ -109,8 +109,8 @@ func TestMemoryLimit(t *testing.T) {
 
 // TestConcurrentTakesTheWorkersItCanAfford: the reader a file gets has the
 // workers its largest block allows, not the ones it was asked for. Three
-// blocks of 24 MiB with 64 asked are read by 12 within 1 GiB: 64 would hold
-// 198 blocks, 4.6 GiB. Nothing is decoded: the count is read off the reader.
+// blocks of 1 MiB with 64 asked are read by 12 within 43 MiB: 64 would hold
+// 198 blocks. Nothing is decoded: the count is read off the reader.
 func TestConcurrentTakesTheWorkersItCanAfford(t *testing.T) {
 	t.Parallel()
 
@@ -118,13 +118,13 @@ func TestConcurrentTakesTheWorkersItCanAfford(t *testing.T) {
 
 	var file bytes.Buffer
 
-	writer, err := NewWriter(&file, WithBlockSize(24*mib))
+	writer, err := NewWriter(&file, WithBlockSize(mib))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	chunk := make([]byte, mib)
-	for range 3 * 24 {
+	for range 3 {
 		if _, err = writer.Write(chunk); err != nil {
 			t.Fatal(err)
 		}
@@ -134,7 +134,7 @@ func TestConcurrentTakesTheWorkersItCanAfford(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	o, err := apply([]Option{WithWorkers(64), WithMemoryLimit(1 << 30)}, readerOptions, "NewReader")
+	o, err := apply([]Option{WithWorkers(64), WithMemoryLimit(43 * mib)}, readerOptions, "NewReader")
 	if err != nil {
 		t.Fatal(err)
 	}

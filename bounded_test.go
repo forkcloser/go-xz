@@ -360,17 +360,18 @@ func TestBoundedSingleStreamReadsNoFurther(t *testing.T) {
 
 // TestBoundedReaderDictionaryAcrossBlocks: every block of a file starts a
 // dictionary of its own, and the reader that decodes them one after the
-// other holds what one block needs, not what they add up to. 64 blocks of
-// 256 KiB under a dictionary size of 64 MiB decode within 4 MiB of
-// allocations: before the dictionary restarted its buffer at each block,
-// the same file cost 33 MiB, the buffer doubling toward the file's 16.
+// other holds what one block needs, not what they add up to. 16 blocks of
+// 128 KiB under a dictionary size of 64 MiB decode within 1 MiB of
+// allocations, where they measure 0.3: before the dictionary restarted its
+// buffer at each block, the same file cost 4 MiB, the buffer doubling
+// toward the file's 2.
 //
 //nolint:paralleltest // measures the process's TotalAlloc against a budget; a parallel test's allocations would count against it
 func TestBoundedReaderDictionaryAcrossBlocks(t *testing.T) {
 	const (
-		blocks    = 64
-		blockSize = 256 << 10
-		budget    = 4 << 20
+		blocks    = 16
+		blockSize = 128 << 10
+		budget    = 1 << 20
 	)
 
 	data := make([]byte, blocks*blockSize)
