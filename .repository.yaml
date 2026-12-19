@@ -1,0 +1,12 @@
+description: "The .xz file format for Go, read and written, with .lzma and raw LZMA2: pure Go, no dependency, every filter decoded, several blocks at once. Began as a fork of ulikunitz/xz."
+topics:
+  - compression
+  - decompression
+  - fork
+  - go
+  - golang
+  - lzma
+  - lzma2
+  - parallel-decoding
+  - pure-go
+  - xz
