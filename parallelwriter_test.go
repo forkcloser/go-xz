@@ -477,18 +477,18 @@ func (s *heapSink) Write(p []byte) (int, error) {
 }
 
 // TestBoundedWriterWithWorkersMemory: "a writer with n workers needs about
-// n times twice the block size, and its encoders". 16 MiB written through
-// two workers in blocks of 256 KiB, a block's worth at a time, never holds
-// more than 8 MiB live above what the test itself holds, where it measures
-// under 3: the blocks out at once are bounded by the workers, not by the
-// data, whose 64 blocks would be 32 MiB with what they compress to.
+// n times twice the block size, and its encoders". 4 MiB written through
+// two workers in blocks of 64 KiB, a block's worth at a time, never holds
+// more than 3 MiB live above what the test itself holds, where it measures
+// under 1.5: the blocks out at once are bounded by the workers, not by the
+// data, whose 64 blocks, out together with their encoders, measure 15.
 //
 //nolint:paralleltest // measures the process's live heap; a parallel test's allocations would count
 func TestBoundedWriterWithWorkersMemory(t *testing.T) {
 	const (
-		block  = 256 << 10
-		total  = 16 << 20
-		budget = 8 << 20
+		block  = 64 << 10
+		total  = 4 << 20
+		budget = 3 << 20
 	)
 
 	data := make([]byte, total)

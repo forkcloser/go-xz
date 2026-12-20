@@ -118,7 +118,7 @@ type onlyReader struct{ io.Reader }
 //nolint:paralleltest // the heap it measures is every test's
 func TestContractReaderWithWorkersDoneHoldsNoBlock(t *testing.T) {
 	const (
-		blockSize = 8 << 20
+		blockSize = 2 << 20
 		blocks    = 16
 	)
 

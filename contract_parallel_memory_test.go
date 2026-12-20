@@ -13,14 +13,14 @@ import (
 	"github.com/forkcloser/go-xz/v2"
 )
 
-// zeroBlocks is an xz file of count blocks, each of size zero bytes: a few
-// kilobytes that decode to count times size.
-func zeroBlocks(t *testing.T, count int, size int64) []byte {
+// zeroBlocks is an xz file of count blocks, each of size zero bytes, from a
+// writer with opts: a few kilobytes that decode to count times size.
+func zeroBlocks(t *testing.T, count int, size int64, opts ...xz.Option) []byte {
 	t.Helper()
 
 	var file bytes.Buffer
 
-	writer, err := xz.NewWriter(&file, xz.WithBlockSize(size))
+	writer, err := xz.NewWriter(&file, append(opts, xz.WithBlockSize(size))...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,22 +67,24 @@ func live() uint64 {
 // TestContractReaderWithWorkersHoldsWithinItsBound: "a block is as large as
 // its file made it", and a reader with workers "reads in order a file whose
 // blocks are too large for two" within its memory limit: a file of two
-// blocks of 128 MiB, a few kilobytes long, is read with workers and a limit
-// of 1 GiB without either block being held whole, and reads as what it
-// holds. It runs alone: it measures the heap.
+// blocks of 4 MiB, a few kilobytes long, is read with workers and a limit
+// of 32 MiB, where two workers hold twelve blocks, without either block
+// being held whole, and reads as what it holds. It runs alone: it measures
+// the heap.
 //
 //nolint:paralleltest // the heap it measures is every test's
 func TestContractReaderWithWorkersHoldsWithinItsBound(t *testing.T) {
-	const blockSize = 128 << 20
+	const blockSize = 4 << 20
 
-	file := zeroBlocks(t, 2, blockSize)
+	// A reader in order holds its dictionary: a sixteenth of a block here.
+	file := zeroBlocks(t, 2, blockSize, xz.WithDictSize(blockSize/16))
 	if len(file) > 1<<20 {
 		t.Fatalf("the file is %d bytes", len(file))
 	}
 
 	before := live()
 
-	reader, err := xz.NewReader(bytes.NewReader(file), xz.WithWorkers(4), xz.WithMemoryLimit(1<<30))
+	reader, err := xz.NewReader(bytes.NewReader(file), xz.WithWorkers(4), xz.WithMemoryLimit(8*blockSize))
 	if err != nil {
 		t.Fatal(err)
 	}
