@@ -11,46 +11,46 @@
 pins:
   - name: xz-utils-linux-amd64
     renovate: github-releases packcloser/testbin
-    version: 0.6.0
+    version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-linux-amd64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.6.0
-      source: 110f3463da48dbac06fe8f64880e274dd2fa01de5fbd94aa9f959c579481d3bf
-      sha256: 298e4042b80b48bc913f2f9ca56af7012e6ce3f897ae12910f1ea1bd68134153
+      version: 0.7.1
+      source: 5f518677d35c44ef6b7dfbd3c8aa1d873210e1a98feccca84ebd67eb3c3e5780
+      sha256: 30497f1f4a17e511cb149af56c343caa27b33c9af7414e343370524aa2b48421
   - name: xz-utils-linux-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.6.0
+    version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-linux-arm64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.6.0
-      source: 4e5bcc403967a9770b6af79500bb8052ebc6edf5e109d78be95da8f840d5d407
-      sha256: 9f6851e7332468f4da53a177cf7f7aba617ee75aadfa87d65992d6aedfa21d74
+      version: 0.7.1
+      source: 45a9fd14efe507e751ba7948f322a2e60d55291aad442d86689946ea7273af4a
+      sha256: 92b31f725c81a8cc22bcf65e1d9cca96622e9a5d019e6734bfb1100106990419
   - name: xz-utils-darwin-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.6.0
+    version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-darwin-arm64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.6.0
-      source: dfebdaa5f983b152788a51df24e64d003aae4f1e86c476fedce10cb18978fa87
-      sha256: 551f6f3237fc35e4188903194c1b55aa2b2a0591e51948b3c07408366ffa647e
+      version: 0.7.1
+      source: 683a88115daed7f4922211ee1cc0bfaaf672cd5285e449227da681ba68c48c3d
+      sha256: c424d7abfd64b471ff535efe6cad7c124cae9ae89490ef7545760ef9d5e170a6
   - name: xz-utils-windows-amd64
     renovate: github-releases packcloser/testbin
-    version: 0.6.0
+    version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-windows-amd64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.6.0
-      source: 6b874d3b5a9373df08a68772dfebd42c0a0eed4d2380975694d4b8c3bdb60c60
-      sha256: 77379cd1877c8ef55455ab7683417006a91cd33607ee905b9be9f189342e7237
+      version: 0.7.1
+      source: b7464aadcd422c052dcfc0e1a271b6db7414465f93ac44a726649b2b52a5f0be
+      sha256: cbcb457168765f9248cc529e8c20f89d9225ad5b09b3ae6bb2871524b62d5d25
   - name: xz-utils-windows-arm64
     renovate: github-releases packcloser/testbin
-    version: 0.6.0
+    version: 0.7.1
     url: https://github.com/packcloser/testbin/releases/download/v${version}/xz-windows-arm64.tar.gz
     verify: github-attestation packcloser/testbin farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 0.6.0
-      source: 03655b24a7d9b34f8bd15437e0241855faafd1ab90da1761e1eca22d97740749
-      sha256: 86ec638fdd0dfc9803d7cbb0a746b1ea013eb5e51e7ed45f260444258e8f6559
+      version: 0.7.1
+      source: 73d018da0318196a77bd6c3981c1dda88b4b883703fa4f5037abad2a4879ed8c
+      sha256: 6a4de063acdea193538a1fc8ddb85a7a49249865f9131b4c58afc3e94ff8ec3d
